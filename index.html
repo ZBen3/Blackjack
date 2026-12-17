@@ -10,6 +10,9 @@
   main { width: 100%; max-width: 720px; padding: 24px; text-align: center; }
   h1 { margin: 0 0 8px; letter-spacing: .05em; }
   h2 { font-size: 1rem; font-weight: 600; margin: 24px 0 8px; opacity: .85; }
+  .seat { padding: 8px; border-radius: 12px; margin: 4px 0; }
+  .seat.active { outline: 2px solid #f4c542; }
+  .seat-label { margin-bottom: 6px; }
   .hand { display: flex; justify-content: center; gap: 8px; min-height: 112px; flex-wrap: wrap; }
   .card { width: 72px; height: 104px; border-radius: 8px; background: #fff; color: #111; box-shadow: 0 2px 6px #0006;
           display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 700; }
@@ -32,8 +35,8 @@
   <h2>Dealer <span id="dealer-total"></span></h2>
   <div class="hand" id="dealer" aria-label="Dealer's hand"></div>
 
-  <h2>You <span id="player-total"></span></h2>
-  <div class="hand" id="player" aria-label="Your hand"></div>
+  <h2>You</h2>
+  <div id="player"></div>
 
   <div id="message" role="status" aria-live="polite">Place your bet.</div>
 
@@ -43,12 +46,19 @@
     <button id="hit" disabled>Hit</button>
     <button id="stand" disabled>Stand</button>
     <button id="double" disabled>Double</button>
+    <button id="split" disabled>Split</button>
+    <button id="insure" hidden>Insurance</button>
+    <button id="no-insure" hidden>No insurance</button>
   </div>
 </main>
 <script src="game.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
-  let deck = newDeck(), player = [], dealer = [], bet = 0, bank = 1000, playing = false;
+  // shortcut: a bet already placed is lost if the page reloads mid-hand; save the whole hand if players complain.
+  const saved = (() => { try { return localStorage.getItem('bank'); } catch { return null; } })();
+  let deck = newDeck(), dealer = [], hands = [], cur = 0, insurance = 0;
+  let phase = 'bet'; // 'bet' | 'insurance' | 'play'
+  let bank = saved === null ? 1000 : Number(saved);
 
   const draw = () => { if (deck.length < 52) deck = newDeck(); return deck.pop(); };
 
@@ -60,55 +70,115 @@
     return el;
   }
 
+  function seatEl(h, i) {
+    const seat = document.createElement('div');
+    seat.className = 'seat' + (phase === 'play' && i === cur && hands.length > 1 ? ' active' : '');
+    const label = document.createElement('div');
+    label.className = 'seat-label';
+    label.textContent = (hands.length > 1 ? `Hand ${i + 1} ` : '') + `(${handValue(h.cards)}) · bet $${h.bet}`;
+    const row = document.createElement('div');
+    row.className = 'hand';
+    row.setAttribute('aria-label', `Your hand ${i + 1}`);
+    row.replaceChildren(...h.cards.map((c) => cardEl(c)));
+    seat.replaceChildren(label, row);
+    return seat;
+  }
+
   function render() {
-    $('player').replaceChildren(...player.map((c) => cardEl(c)));
-    $('dealer').replaceChildren(...dealer.map((c, i) => cardEl(c, playing && i === 1)));
-    $('player-total').textContent = player.length ? `(${handValue(player)})` : '';
-    $('dealer-total').textContent = dealer.length && !playing ? `(${handValue(dealer)})` : '';
+    const h = hands[cur], playing = phase === 'play';
+    $('player').replaceChildren(...hands.map(seatEl));
+    $('dealer').replaceChildren(...dealer.map((c, i) => cardEl(c, phase !== 'bet' && i === 1)));
+    $('dealer-total').textContent = dealer.length && phase === 'bet' ? `(${handValue(dealer)})` : '';
     $('bank').textContent = bank;
-    $('deal').disabled = $('bet').disabled = playing;
+    $('deal').disabled = $('bet').disabled = phase !== 'bet';
     $('hit').disabled = $('stand').disabled = !playing;
-    $('double').disabled = !playing || player.length !== 2 || bank < bet;
+    $('double').disabled = !playing || h.cards.length !== 2 || bank < h.bet;
+    $('split').disabled = !playing || !canSplit(h.cards) || bank < h.bet || hands.length >= 4;
+    $('insure').hidden = $('no-insure').hidden = phase !== 'insurance';
+    $('insure').disabled = phase !== 'insurance' || bank < hands[0].bet / 2;
+    try { localStorage.setItem('bank', bank); } catch {}
   }
 
   function deal() {
+    if (bank < 1) { bank = 1000; render(); return message('You ran out of money. Your bankroll is reset to $1000.'); }
     const amount = Math.floor(Number($('bet').value));
     if (!(amount >= 1)) return message('Enter a bet of at least $1.');
-    if (amount > bank) return message(bank ? `You only have $${bank}.` : 'You are out of money. Reload to start over.');
-    bet = amount; bank -= bet;
-    player = [draw(), draw()]; dealer = [draw(), draw()];
-    playing = true;
+    if (amount > bank) return message(`You only have $${bank}.`);
+    bank -= amount;
+    hands = [{ cards: [draw(), draw()], bet: amount }];
+    dealer = [draw(), draw()];
+    cur = 0; insurance = 0;
+    if (dealer[0].rank === 'A') {
+      phase = 'insurance';
+      message(`Dealer shows an ace. Insurance costs $${amount / 2}.`);
+      return render();
+    }
+    startPlay();
+  }
+
+  function insure(yes) {
+    if (yes) { insurance = hands[0].bet / 2; bank -= insurance; }
+    startPlay();
+  }
+
+  function startPlay() {
+    if (isBlackjack(dealer) || isBlackjack(hands[0].cards)) return finish();
+    phase = 'play';
     message('Hit or stand?');
-    if (isBlackjack(player) || isBlackjack(dealer)) return finish();
     render();
   }
 
-  function hit() {
-    player.push(draw());
-    if (handValue(player) >= 21) return stand();
-    render();
-  }
-
-  function stand() {
-    if (handValue(player) <= 21) while (handValue(dealer) < 17) dealer.push(draw());
+  // Move to the next hand that still needs a decision, or let the dealer play.
+  function advance() {
+    while (cur < hands.length && (hands[cur].done || handValue(hands[cur].cards) >= 21)) cur++;
+    if (cur < hands.length) return render();
+    if (hands.some((h) => handValue(h.cards) <= 21)) while (handValue(dealer) < 17) dealer.push(draw());
     finish();
   }
 
+  function hit() { hands[cur].cards.push(draw()); advance(); }
+  function stand() { hands[cur].done = true; advance(); }
+
   function double() {
-    bank -= bet; bet *= 2;
-    player.push(draw());
-    stand();
+    const h = hands[cur];
+    bank -= h.bet; h.bet *= 2;
+    h.cards.push(draw());
+    h.done = true;
+    advance();
+  }
+
+  function split() {
+    const h = hands[cur];
+    bank -= h.bet;
+    const other = { cards: [h.cards.pop(), draw()], bet: h.bet, split: true };
+    h.cards.push(draw());
+    h.split = true;
+    if (h.cards[0].rank === 'A') h.done = other.done = true; // split aces get one card each
+    hands.splice(cur + 1, 0, other);
+    advance();
+  }
+
+  function describe(h, payout) {
+    const p = handValue(h.cards), d = handValue(dealer);
+    if (p > 21) return `Bust! You lose $${h.bet}.`;
+    if (payout === h.bet) return 'Push. Your bet is returned.';
+    if (payout > h.bet) return `${isBlackjack(h.cards) && !h.split ? 'Blackjack! ' : d > 21 ? 'Dealer busts! ' : ''}You win $${payout - h.bet}.`;
+    return `${isBlackjack(dealer) ? 'Dealer has blackjack. ' : ''}You lose $${h.bet}.`;
   }
 
   function finish() {
-    playing = false;
-    const payout = settle(player, dealer, bet);
-    bank += payout;
-    const p = handValue(player), d = handValue(dealer);
-    if (p > 21) message(`Bust! You lose $${bet}.`);
-    else if (payout === bet) message('Push. Your bet is returned.');
-    else if (payout > bet) message(`${isBlackjack(player) ? 'Blackjack! ' : d > 21 ? 'Dealer busts! ' : ''}You win $${payout - bet}.`);
-    else message(`${isBlackjack(dealer) ? 'Dealer has blackjack. ' : ''}You lose $${bet}.`);
+    phase = 'bet';
+    const parts = hands.map((h, i) => {
+      const payout = settle(h.cards, dealer, h.bet, h.split);
+      bank += payout;
+      return (hands.length > 1 ? `Hand ${i + 1}: ` : '') + describe(h, payout);
+    });
+    if (insurance) {
+      const won = insurancePayout(dealer, insurance);
+      bank += won;
+      parts.push(won ? `Insurance pays $${won - insurance}.` : `Insurance lost ($${insurance}).`);
+    }
+    message(parts.join(' '));
     render();
   }
 
@@ -118,6 +188,9 @@
   $('hit').onclick = hit;
   $('stand').onclick = stand;
   $('double').onclick = double;
+  $('split').onclick = split;
+  $('insure').onclick = () => insure(true);
+  $('no-insure').onclick = () => insure(false);
   render();
 </script>
 </body>
