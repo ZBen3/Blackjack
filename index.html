@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blackjack</title>
+<style>
+  body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; color: #f4f1e8;
+         background: radial-gradient(circle at 50% 30%, #1f7a4a, #0d3b24); display: flex; justify-content: center; }
+  main { width: 100%; max-width: 720px; padding: 24px; text-align: center; }
+  h1 { margin: 0 0 8px; letter-spacing: .05em; }
+  h2 { font-size: 1rem; font-weight: 600; margin: 24px 0 8px; opacity: .85; }
+  .hand { display: flex; justify-content: center; gap: 8px; min-height: 112px; flex-wrap: wrap; }
+  .card { width: 72px; height: 104px; border-radius: 8px; background: #fff; color: #111; box-shadow: 0 2px 6px #0006;
+          display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 700; }
+  .card.red { color: #c62828; }
+  .card.back { background: repeating-linear-gradient(45deg, #8b1e2d 0 6px, #a8283a 6px 12px); }
+  #message { min-height: 1.6em; font-size: 1.25rem; font-weight: 600; margin: 20px 0; }
+  .controls { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; align-items: center; }
+  button, input { font: inherit; padding: 10px 18px; border-radius: 8px; border: 0; }
+  button { background: #f4c542; color: #222; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  input { width: 90px; text-align: center; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Blackjack</h1>
+  <div>Bankroll: $<span id="bank">1000</span></div>
+
+  <h2>Dealer <span id="dealer-total"></span></h2>
+  <div class="hand" id="dealer" aria-label="Dealer's hand"></div>
+
+  <h2>You <span id="player-total"></span></h2>
+  <div class="hand" id="player" aria-label="Your hand"></div>
+
+  <div id="message" role="status" aria-live="polite">Place your bet.</div>
+
+  <div class="controls">
+    <label>Bet $<input id="bet" type="number" min="1" step="1" value="50"></label>
+    <button id="deal">Deal</button>
+    <button id="hit" disabled>Hit</button>
+    <button id="stand" disabled>Stand</button>
+    <button id="double" disabled>Double</button>
+  </div>
+</main>
+<script src="game.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let deck = newDeck(), player = [], dealer = [], bet = 0, bank = 1000, playing = false;
+
+  const draw = () => { if (deck.length < 52) deck = newDeck(); return deck.pop(); };
+
+  function cardEl(card, hidden) {
+    const el = document.createElement('div');
+    el.className = 'card' + (hidden ? ' back' : (card.suit === '♥' || card.suit === '♦') ? ' red' : '');
+    el.textContent = hidden ? '' : card.rank + card.suit;
+    el.setAttribute('aria-label', hidden ? 'Face-down card' : card.rank + card.suit);
+    return el;
+  }
+
+  function render() {
+    $('player').replaceChildren(...player.map((c) => cardEl(c)));
+    $('dealer').replaceChildren(...dealer.map((c, i) => cardEl(c, playing && i === 1)));
+    $('player-total').textContent = player.length ? `(${handValue(player)})` : '';
+    $('dealer-total').textContent = dealer.length && !playing ? `(${handValue(dealer)})` : '';
+    $('bank').textContent = bank;
+    $('deal').disabled = $('bet').disabled = playing;
+    $('hit').disabled = $('stand').disabled = !playing;
+    $('double').disabled = !playing || player.length !== 2 || bank < bet;
+  }
+
+  function deal() {
+    const amount = Math.floor(Number($('bet').value));
+    if (!(amount >= 1)) return message('Enter a bet of at least $1.');
+    if (amount > bank) return message(bank ? `You only have $${bank}.` : 'You are out of money. Reload to start over.');
+    bet = amount; bank -= bet;
+    player = [draw(), draw()]; dealer = [draw(), draw()];
+    playing = true;
+    message('Hit or stand?');
+    if (isBlackjack(player) || isBlackjack(dealer)) return finish();
+    render();
+  }
+
+  function hit() {
+    player.push(draw());
+    if (handValue(player) >= 21) return stand();
+    render();
+  }
+
+  function stand() {
+    if (handValue(player) <= 21) while (handValue(dealer) < 17) dealer.push(draw());
+    finish();
+  }
+
+  function double() {
+    bank -= bet; bet *= 2;
+    player.push(draw());
+    stand();
+  }
+
+  function finish() {
+    playing = false;
+    const payout = settle(player, dealer, bet);
+    bank += payout;
+    const p = handValue(player), d = handValue(dealer);
+    if (p > 21) message(`Bust! You lose $${bet}.`);
+    else if (payout === bet) message('Push. Your bet is returned.');
+    else if (payout > bet) message(`${isBlackjack(player) ? 'Blackjack! ' : d > 21 ? 'Dealer busts! ' : ''}You win $${payout - bet}.`);
+    else message(`${isBlackjack(dealer) ? 'Dealer has blackjack. ' : ''}You lose $${bet}.`);
+    render();
+  }
+
+  function message(text) { $('message').textContent = text; }
+
+  $('deal').onclick = deal;
+  $('hit').onclick = hit;
+  $('stand').onclick = stand;
+  $('double').onclick = double;
+  render();
+</script>
+</body>
+</html>
