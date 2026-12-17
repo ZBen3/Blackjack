@@ -29,11 +29,26 @@
   }
   /* clip: the deal animation starts cards off to the right, which would make phones zoom out */
   main { overflow-x: clip; width: 100%; max-width: 760px; padding: 32px 20px 24px; text-align: center; display: flex; flex-direction: column; min-height: 100vh; }
-  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 14px;
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding-bottom: 14px;
            border-bottom: 1px solid rgb(216 180 106 / .35); }
   h1 { font-family: var(--serif); font-weight: 700; font-size: 2.6rem; line-height: 1; margin: 0; letter-spacing: .01em; }
   .bankroll { font-size: .95rem; color: var(--cream-soft); }
   #bank { font-family: var(--serif); font-weight: 700; font-size: 1.6rem; color: var(--gold); font-variant-numeric: lining-nums tabular-nums; margin-left: 6px; }
+  .header-end { display: flex; align-items: center; gap: 16px; }
+  .settings { position: relative; }
+  .settings summary { list-style: none; cursor: pointer; padding: 6px 14px; border: 1px solid rgb(244 238 220 / .45); border-radius: 999px;
+                      font-size: .9rem; color: var(--cream); transition: border-color .15s, background-color .15s; }
+  .settings summary::-webkit-details-marker { display: none; }
+  .settings summary:hover, .settings[open] summary { border-color: var(--gold); background: rgb(216 180 106 / .1); }
+  .settings summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  .panel { position: absolute; right: 0; top: calc(100% + 10px); z-index: 10; width: 260px; padding: 14px 16px; text-align: left;
+           border-radius: 14px; background: #062a1a; border: 1px solid rgb(216 180 106 / .35); box-shadow: 0 16px 40px rgb(0 0 0 / .45); }
+  .panel label { display: flex; align-items: center; gap: 10px; padding: 5px 0; cursor: pointer; }
+  .panel input { width: 18px; height: 18px; padding: 0; margin: 0; accent-color: var(--gold); }
+  .panel-title { margin: 12px 0 6px; padding-top: 12px; border-top: 1px solid rgb(216 180 106 / .25); font-family: var(--serif); font-weight: 600; font-size: 1.15rem; }
+  .stats { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; margin: 0; font-size: .9rem; }
+  .stats dt { color: var(--cream-soft); }
+  .stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   h2 { font-family: var(--serif); font-weight: 600; font-size: 1.35rem; margin: 28px 0 12px; letter-spacing: .02em; }
   #dealer-total:not(:empty) { font-family: system-ui, sans-serif; font-size: .85rem; font-weight: 600; margin-left: 8px; padding: 2px 10px;
                               border: 1px solid rgb(244 238 220 / .45); border-radius: 999px; vertical-align: 3px; }
@@ -60,14 +75,23 @@
   .card.flip { animation: flip .35s var(--ease-out) both; }
   @keyframes flip { from { transform: perspective(600px) rotateY(90deg); } }
   @media (prefers-reduced-motion: reduce) { .card.dealt, .card.flip { animation: none; } .seat { transition: none; } }
-  #message { text-wrap: balance; scroll-margin-bottom: 120px; min-height: 1.5em; margin: 22px 0 18px; font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 1.55rem; line-height: 1.25; }
-  .controls { position: sticky; bottom: 12px; margin-top: auto; padding: 12px; border-radius: 16px; display: flex; gap: 8px;
+  #hint { margin: -6px 0 12px; color: var(--gold); font-weight: 600; }
+  #message { text-wrap: balance; min-height: 1.5em; margin: 0 0 12px; font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 1.55rem; line-height: 1.25; }
+  /* Message, hint and buttons stay pinned together, so the player always sees the state and the moves. */
+  .dock { position: sticky; bottom: 0; margin-top: auto; padding: 28px 0 12px;
+          background: linear-gradient(to bottom, rgb(6 42 26 / 0), rgb(6 42 26 / .92) 28px); }
+  .controls { padding: 12px; border-radius: 16px; display: flex; gap: 8px;
               justify-content: center; flex-wrap: wrap; align-items: center;
               background: rgb(4 28 17 / .82); border: 1px solid rgb(216 180 106 / .25); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
               box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
+  .chips { display: flex; align-items: center; gap: 6px; }
+  .chip { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: .8rem; font-weight: 700; color: #fff; background: var(--c);
+          border: 3px dashed rgb(255 255 255 / .75); box-shadow: 0 0 0 2px var(--c), 0 4px 8px rgb(0 0 0 / .35); }
+  .chip:hover:not(:disabled) { background: var(--c); border-color: #fff; transform: translateY(-2px); }
+  .chip:active:not(:disabled) { transform: translateY(0); }
   .controls label { display: flex; align-items: center; gap: 8px; margin-right: 4px; color: var(--cream-soft); font-size: .9rem; }
   /* Show only the controls for the current phase; JS still sets disabled for the rules. */
-  .controls:not([data-phase=bet]) :is(.bet, #deal),
+  .controls:not([data-phase=bet]) :is(.bet, .chips, #deal),
   .controls:not([data-phase=play]) :is(#hit, #stand, #double, #split) { display: none; }
   button, input { font: inherit; border-radius: 10px; }
   button { padding: 10px 18px; font-weight: 600; letter-spacing: .01em; cursor: pointer; color: var(--cream);
@@ -86,23 +110,47 @@
   button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
   @media (max-width: 520px) {
     main { padding-top: 20px; }
-    h1 { font-size: 2rem; }
+    h1 { font-size: 1.7rem; }
+    .header-end { gap: 10px; }
+    .bankroll { font-size: .8rem; }
+    #bank { font-size: 1.2rem; margin-left: 4px; }
+    .settings summary { padding: 4px 10px; font-size: .8rem; }
+    .print { margin-top: 8px; }
+    #message { font-size: 1.3rem; }
     .card { width: 66px; height: 94px; }
     .card + .card { margin-left: -24px; }
     .idx { font-size: 1.05rem; top: 4px; left: 6px; }
     .idx.rot { bottom: 4px; right: 6px; }
     .pip { font-size: 1.9rem; }
     .hand { min-height: 98px; }
-    h2 { margin-top: 18px; }
+    h2 { margin: 14px 0 8px; }
     button { padding: 9px 14px; }
   }
+  @media (max-height: 600px) { .print, .rules { display: none; } } /* short phones: room for the cards */
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1>Blackjack</h1>
-    <div class="bankroll">Bankroll <span id="bank">$1000</span></div>
+    <div class="header-end">
+      <div class="bankroll">Bankroll <span id="bank">$1000</span></div>
+      <details class="settings">
+        <summary>Settings</summary>
+        <div class="panel">
+          <label><input type="checkbox" id="opt-hint"> Strategy hint</label>
+          <label><input type="checkbox" id="opt-sound"> Sound</label>
+          <p class="panel-title">Your stats</p>
+          <dl class="stats">
+            <dt>Hands played</dt><dd id="st-played">0</dd>
+            <dt>Won</dt><dd id="st-won">0</dd>
+            <dt>Lost</dt><dd id="st-lost">0</dd>
+            <dt>Pushed</dt><dd id="st-pushed">0</dd>
+            <dt>Best bankroll</dt><dd id="st-best">$1000</dd>
+          </dl>
+        </div>
+      </details>
+    </div>
   </header>
 
   <h2>Dealer <span id="dealer-total"></span></h2>
@@ -117,10 +165,19 @@
   <h2>You</h2>
   <div id="player"></div>
 
+  <div class="dock">
   <div id="message" role="status" aria-live="polite">Place your bet.</div>
+  <p id="hint" aria-live="polite" hidden></p>
 
   <form class="controls" data-phase="bet">
     <label class="bet">Bet <input id="bet" type="number" min="1" step="1" value="50" aria-label="Bet in dollars"></label>
+    <div class="chips" role="group" aria-label="Add chips to your bet">
+      <button type="button" class="chip" data-value="5" style="--c: #b02a22" aria-label="Add $5">5</button>
+      <button type="button" class="chip" data-value="25" style="--c: #2c7a4b" aria-label="Add $25">25</button>
+      <button type="button" class="chip" data-value="100" style="--c: #2a2622" aria-label="Add $100">100</button>
+      <button type="button" class="chip" data-value="500" style="--c: #5b2a86" aria-label="Add $500">500</button>
+      <button type="button" id="clear">Clear</button>
+    </div>
     <button id="deal" type="submit">Deal</button>
     <button id="hit" type="button" disabled>Hit</button>
     <button id="stand" type="button" disabled>Stand</button>
@@ -129,15 +186,43 @@
     <button id="insure" type="button" hidden>Insurance</button>
     <button id="no-insure" type="button" hidden>No insurance</button>
   </form>
+  </div>
 </main>
 <script src="game.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
   // shortcut: a bet already placed is lost if the page reloads mid-hand; save the whole hand if players complain.
-  const saved = (() => { try { return localStorage.getItem('bank'); } catch { return null; } })();
+  const load = (key, fallback) => { try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } };
+  const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
   let deck = newDeck(), dealer = [], hands = [], cur = 0, insurance = 0;
   let phase = 'bet'; // 'bet' | 'insurance' | 'play'
-  let bank = saved === null ? 1000 : Number(saved);
+  let bank = load('bank', 1000);
+  const settings = { hint: false, sound: true, ...load('settings', {}) };
+  // shortcut: stats are not merged across open tabs the way the bankroll is; the last tab to save wins.
+  const stats = { played: 0, won: 0, lost: 0, pushed: 0, best: bank, ...load('stats', {}) };
+
+  // Sounds are synthesized, so the game ships no audio files.
+  let audio;
+  function sound(kind, delayMs = 0) {
+    if (!settings.sound) return;
+    try {
+      audio ??= new AudioContext();
+      const t = audio.currentTime + delayMs / 1000, gain = audio.createGain();
+      gain.connect(audio.destination);
+      if (kind === 'card') { // a short filtered noise burst: the snap of a card on felt
+        const buf = audio.createBuffer(1, audio.sampleRate * 0.06, audio.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+        const src = audio.createBufferSource(), hp = audio.createBiquadFilter();
+        src.buffer = buf; hp.type = 'highpass'; hp.frequency.value = 1800; gain.gain.value = 0.5;
+        src.connect(hp).connect(gain); src.start(t);
+      } else { // chip: a quick falling click
+        const o = audio.createOscillator();
+        o.frequency.setValueAtTime(2400, t); o.frequency.exponentialRampToValueAtTime(1400, t + 0.05);
+        gain.gain.setValueAtTime(0.15, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        o.connect(gain); o.start(t); o.stop(t + 0.09);
+      }
+    } catch {}
+  }
 
   const money = (n) => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
   const draw = () => { if (deck.length < 52) deck = newDeck(); return deck.pop(); };
@@ -152,9 +237,10 @@
     if (!seen.has(card)) {
       seen.add(card);
       el.classList.add('dealt');
+      sound('card', fresh * 90);
       el.style.animationDelay = `${fresh++ * 90}ms`;
     }
-    if (!hidden && faceDown.delete(card)) el.classList.add('flip');
+    if (!hidden && faceDown.delete(card)) { el.classList.add('flip'); sound('card'); }
     if (hidden) {
       faceDown.add(card);
       el.classList.add('card', 'back');
@@ -198,7 +284,15 @@
     $('split').disabled = !playing || !canSplit(h.cards) || bank < h.bet || hands.length >= 4;
     $('insure').hidden = $('no-insure').hidden = phase !== 'insurance';
     $('insure').disabled = phase !== 'insurance' || bank < hands[0].bet / 2;
-    try { localStorage.setItem('bank', bank); } catch {}
+    const hint = !settings.hint ? '' : phase === 'insurance' ? 'Basic strategy: decline insurance.'
+      : playing ? `Basic strategy: ${basicStrategy(h.cards, dealer[0], { canDouble: !$('double').disabled, canSplit: !$('split').disabled }).toLowerCase()}.` : '';
+    $('hint').textContent = hint;
+    $('hint').hidden = !hint;
+    stats.best = Math.max(stats.best, bank);
+    for (const k of ['played', 'won', 'lost', 'pushed']) $('st-' + k).textContent = stats[k];
+    $('st-best').textContent = money(stats.best);
+    save('bank', bank);
+    save('stats', stats);
     // The control a keyboard user was on may have just disappeared: move them to the next usable one.
     if (focused && (focused.disabled || !focused.offsetParent)) [...document.querySelectorAll('.controls button:not(:disabled)')].find((el) => el.offsetParent)?.focus();
   }
@@ -275,20 +369,25 @@
 
   function finish() {
     phase = 'bet';
+    let staked = insurance, returned = 0;
     const parts = hands.map((h, i) => {
       const payout = settle(h.cards, dealer, h.bet, h.split);
       bank += payout;
+      staked += h.bet; returned += payout;
+      stats.played++;
+      stats[payout > h.bet ? 'won' : payout === h.bet ? 'pushed' : 'lost']++;
       return (hands.length > 1 ? `Hand ${i + 1}: ` : '') + describe(h, payout);
     });
     if (insurance) {
       const won = insurancePayout(dealer, insurance);
       bank += won;
+      returned += won;
       parts.push(won ? `Insurance pays ${money(won - insurance)}.` : `Insurance lost (${money(insurance)}).`);
     }
     render();
     const landing = !fresh || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500 + (fresh - 1) * 90;
     message(`Dealer has ${handValue(dealer)}. ` + parts.join(' '), landing);
-    $('message').scrollIntoView({ block: 'nearest' }); // after a split the result can sit below the fold
+    if (returned > staked) [0, 70, 140].forEach((ms) => sound('chip', landing + ms));
   }
 
   // delay: wait for dealt cards to land, so the result never arrives before the cards do.
@@ -300,6 +399,14 @@
   }
 
   document.querySelector('.controls').onsubmit = (e) => { e.preventDefault(); deal(); };
+  for (const chip of document.querySelectorAll('.chip')) {
+    chip.onclick = () => { $('bet').value = (Math.floor(Number($('bet').value)) || 0) + Number(chip.dataset.value); sound('chip'); };
+  }
+  $('clear').onclick = () => { $('bet').value = ''; $('bet').focus(); };
+  for (const key of ['hint', 'sound']) {
+    $('opt-' + key).checked = settings[key];
+    $('opt-' + key).onchange = (e) => { settings[key] = e.target.checked; save('settings', settings); render(); };
+  }
   $('hit').onclick = hit;
   $('stand').onclick = stand;
   $('double').onclick = double;

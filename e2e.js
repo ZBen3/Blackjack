@@ -69,6 +69,30 @@ const url = 'file://' + require('path').resolve(__dirname, 'index.html');
   await page.reload();
   assert.strictEqual(await bank(), 937.5);
 
+  // Chips add to the bet, Clear empties it.
+  await page.click('#clear');
+  await page.click('.chip[data-value="25"]');
+  await page.click('.chip[data-value="25"]');
+  assert.strictEqual(await page.inputValue('#bet'), '50');
+
+  // The strategy hint is off until switched on in Settings, and the choice is remembered.
+  await stack(['10', '6', '10', '9']);
+  await page.click('#deal');
+  assert(await page.isHidden('#hint'));
+  await page.click('.settings summary');
+  await page.check('#opt-hint');
+  assert.strictEqual(await page.textContent('#hint'), 'Basic strategy: hit.');
+  await page.click('#stand');
+  assert(await page.isHidden('#hint'), 'no hint between hands');
+  await page.reload();
+  assert(await page.isChecked('#opt-hint'));
+
+  // Stats count every settled hand: 2 split losses, 1 insured loss, 1 win, 1 blackjack, 1 loss, 1 loss.
+  assert.strictEqual(await page.textContent('#st-played'), '7');
+  assert.strictEqual(await page.textContent('#st-won'), '2');
+  assert.strictEqual(await page.textContent('#st-lost'), '5');
+  assert.strictEqual(await page.textContent('#st-best'), '$1000');
+
   // With motion on: Enter in the bet field deals, a blackjack result waits for the cards to land,
   // and the dealer's face-down card flips when it is revealed.
   const anim = await browser.newPage();

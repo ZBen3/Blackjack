@@ -4,7 +4,23 @@ A browser blackjack game in plain HTML, CSS and JavaScript. It has no dependenci
 
 ## Play
 
-Open `index.html` in a browser. To host it online, turn on GitHub Pages for this repository (Settings → Pages → deploy from the `main` branch).
+Once GitHub Pages is on, the game is at `https://<your-username>.github.io/blackjack/`. Nothing to install: it works in any modern browser on a computer or phone.
+
+To play offline, download the repository (Code → Download ZIP), unzip it, and open `index.html`.
+
+To turn on GitHub Pages: in the repository, go to Settings → Pages, and under "Build and deployment" deploy from the `main` branch, `/ (root)` folder. The site is live a minute or two later.
+
+## How to play
+
+Click the chips to build your bet, or type an amount, then press Deal (or Enter). The buttons change with the hand: Hit, Stand, Double and Split while you play, and Insurance when the dealer shows an ace.
+
+Under **Settings** you can:
+
+- turn on the **strategy hint**, which shows the best move by basic strategy for your hand
+- turn **sound** on or off
+- see your stats: hands played, won, lost, pushed, and your best bankroll
+
+Your bankroll, settings and stats are saved in your browser.
 
 ## Rules
 
@@ -23,7 +39,7 @@ Open `index.html` in a browser. To host it online, turn on GitHub Pages for this
 node test.js
 ```
 
-The browser test plays split, insurance, multi-tab and reload scenarios. GitHub runs both tests on every push. To run the browser test yourself, install [Playwright](https://playwright.dev):
+The browser test plays split, insurance, chips, strategy hint, stats, multi-tab and reload scenarios. GitHub runs both tests on every push. To run the browser test yourself, install [Playwright](https://playwright.dev):
 
 ```bash
 npm install playwright && npx playwright install chromium
