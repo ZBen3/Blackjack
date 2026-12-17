@@ -23,7 +23,7 @@ Open `index.html` in a browser. To host it online, turn on GitHub Pages for this
 node test.js
 ```
 
-The browser test plays split, insurance, multi-tab and reload scenarios. GitHub runs both tests on every push. It needs [Playwright](https://playwright.dev):
+The browser test plays split, insurance, multi-tab and reload scenarios. GitHub runs both tests on every push. To run the browser test yourself, install [Playwright](https://playwright.dev):
 
 ```bash
 npm install playwright && npx playwright install chromium
