@@ -23,6 +23,16 @@ Open `index.html` in a browser. To host it online, turn on GitHub Pages for this
 node test.js
 ```
 
+The browser test plays split, insurance and reload scenarios. It needs [Playwright](https://playwright.dev):
+
+```bash
+npm install playwright && npx playwright install chromium
+```
+
+```bash
+node e2e.js
+```
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

@@ -9,7 +9,7 @@
          background: radial-gradient(circle at 50% 30%, #1f7a4a, #0d3b24); display: flex; justify-content: center; }
   main { width: 100%; max-width: 720px; padding: 24px; text-align: center; }
   h1 { margin: 0 0 8px; letter-spacing: .05em; }
-  h2 { font-size: 1rem; font-weight: 600; margin: 24px 0 8px; opacity: .85; }
+  h2 { font-size: 1rem; font-weight: 600; margin: 24px 0 8px; }
   .seat { padding: 8px; border-radius: 12px; margin: 4px 0; }
   .seat.active { outline: 2px solid #f4c542; }
   .seat-label { margin-bottom: 6px; }
@@ -19,7 +19,7 @@
   .card.red { color: #c62828; }
   .card.back { background: repeating-linear-gradient(45deg, #8b1e2d 0 6px, #a8283a 6px 12px); }
   #message { min-height: 1.6em; font-size: 1.25rem; font-weight: 600; margin: 20px 0; }
-  .controls { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; align-items: center; }
+  .controls { position: sticky; bottom: 0; padding: 12px 0; background: #0d3b24; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; align-items: center; }
   button, input { font: inherit; padding: 10px 18px; border-radius: 8px; border: 0; }
   button { background: #f4c542; color: #222; font-weight: 700; cursor: pointer; }
   button:disabled { opacity: .4; cursor: not-allowed; }
@@ -131,7 +131,10 @@
   // Move to the next hand that still needs a decision, or let the dealer play.
   function advance() {
     while (cur < hands.length && (hands[cur].done || handValue(hands[cur].cards) >= 21)) cur++;
-    if (cur < hands.length) return render();
+    if (cur < hands.length) {
+      if (hands.length > 1) message(`Hand ${cur + 1}: hit or stand?`);
+      return render();
+    }
     if (hands.some((h) => handValue(h.cards) <= 21)) while (handValue(dealer) < 17) dealer.push(draw());
     finish();
   }
