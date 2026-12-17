@@ -36,3 +36,5 @@ node e2e.js
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+The Cormorant Garamond font in `fonts/` is under the SIL Open Font License. See [fonts/OFL.txt](fonts/OFL.txt).
