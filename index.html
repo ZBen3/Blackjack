@@ -19,7 +19,7 @@
   .card.red { color: #c62828; }
   .card.back { background: repeating-linear-gradient(45deg, #8b1e2d 0 6px, #a8283a 6px 12px); }
   #message { min-height: 1.6em; font-size: 1.25rem; font-weight: 600; margin: 20px 0; }
-  .controls { position: sticky; bottom: 0; padding: 12px 0; background: #0d3b24; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; align-items: center; }
+  .controls { position: sticky; bottom: 0; padding: 12px; border-radius: 12px; background: #0d3b24; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; align-items: center; }
   button, input { font: inherit; padding: 10px 18px; border-radius: 8px; border: 0; }
   button { background: #f4c542; color: #222; font-weight: 700; cursor: pointer; }
   button:disabled { opacity: .4; cursor: not-allowed; }
@@ -30,7 +30,7 @@
 <body>
 <main>
   <h1>Blackjack</h1>
-  <div>Bankroll: $<span id="bank">1000</span></div>
+  <div>Bankroll: <span id="bank">$1000</span></div>
 
   <h2>Dealer <span id="dealer-total"></span></h2>
   <div class="hand" id="dealer" aria-label="Dealer's hand"></div>
@@ -60,6 +60,7 @@
   let phase = 'bet'; // 'bet' | 'insurance' | 'play'
   let bank = saved === null ? 1000 : Number(saved);
 
+  const money = (n) => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
   const draw = () => { if (deck.length < 52) deck = newDeck(); return deck.pop(); };
 
   function cardEl(card, hidden) {
@@ -75,7 +76,7 @@
     seat.className = 'seat' + (phase === 'play' && i === cur && hands.length > 1 ? ' active' : '');
     const label = document.createElement('div');
     label.className = 'seat-label';
-    label.textContent = (hands.length > 1 ? `Hand ${i + 1} ` : '') + `(${handValue(h.cards)}) · bet $${h.bet}`;
+    label.textContent = (hands.length > 1 ? `Hand ${i + 1} · ` : '') + `Total ${handValue(h.cards)} · bet ${money(h.bet)}`;
     const row = document.createElement('div');
     row.className = 'hand';
     row.setAttribute('aria-label', `Your hand ${i + 1}`);
@@ -89,7 +90,7 @@
     $('player').replaceChildren(...hands.map(seatEl));
     $('dealer').replaceChildren(...dealer.map((c, i) => cardEl(c, phase !== 'bet' && i === 1)));
     $('dealer-total').textContent = dealer.length && phase === 'bet' ? `(${handValue(dealer)})` : '';
-    $('bank').textContent = bank;
+    $('bank').textContent = money(bank);
     $('deal').disabled = $('bet').disabled = phase !== 'bet';
     $('hit').disabled = $('stand').disabled = !playing;
     $('double').disabled = !playing || h.cards.length !== 2 || bank < h.bet;
@@ -103,14 +104,14 @@
     if (bank < 1) { bank = 1000; render(); return message('You ran out of money. Your bankroll is reset to $1000.'); }
     const amount = Math.floor(Number($('bet').value));
     if (!(amount >= 1)) return message('Enter a bet of at least $1.');
-    if (amount > bank) return message(`You only have $${bank}.`);
+    if (amount > bank) return message(`You only have ${money(bank)}.`);
     bank -= amount;
     hands = [{ cards: [draw(), draw()], bet: amount }];
     dealer = [draw(), draw()];
     cur = 0; insurance = 0;
     if (dealer[0].rank === 'A') {
       phase = 'insurance';
-      message(`Dealer shows an ace. Insurance costs $${amount / 2}.`);
+      message(`You have ${handValue(hands[0].cards)}. Dealer shows an ace. Insurance costs ${money(amount / 2)}.`);
       return render();
     }
     startPlay();
@@ -124,15 +125,15 @@
   function startPlay() {
     if (isBlackjack(dealer) || isBlackjack(hands[0].cards)) return finish();
     phase = 'play';
-    message('Hit or stand?');
-    render();
+    advance();
   }
 
   // Move to the next hand that still needs a decision, or let the dealer play.
   function advance() {
     while (cur < hands.length && (hands[cur].done || handValue(hands[cur].cards) >= 21)) cur++;
     if (cur < hands.length) {
-      if (hands.length > 1) message(`Hand ${cur + 1}: hit or stand?`);
+      // The status line is all a screen reader announces, so it carries the totals.
+      message(`${hands.length > 1 ? `Hand ${cur + 1}: ` : ''}You have ${handValue(hands[cur].cards)}. Dealer shows ${dealer[0].rank}. Hit or stand?`);
       return render();
     }
     if (hands.some((h) => handValue(h.cards) <= 21)) while (handValue(dealer) < 17) dealer.push(draw());
@@ -163,10 +164,10 @@
 
   function describe(h, payout) {
     const p = handValue(h.cards), d = handValue(dealer);
-    if (p > 21) return `Bust! You lose $${h.bet}.`;
+    if (p > 21) return `Bust! You lose ${money(h.bet)}.`;
     if (payout === h.bet) return 'Push. Your bet is returned.';
-    if (payout > h.bet) return `${isBlackjack(h.cards) && !h.split ? 'Blackjack! ' : d > 21 ? 'Dealer busts! ' : ''}You win $${payout - h.bet}.`;
-    return `${isBlackjack(dealer) ? 'Dealer has blackjack. ' : ''}You lose $${h.bet}.`;
+    if (payout > h.bet) return `${isBlackjack(h.cards) && !h.split ? 'Blackjack! ' : d > 21 ? 'Dealer busts! ' : ''}You win ${money(payout - h.bet)}.`;
+    return `${isBlackjack(dealer) ? 'Dealer has blackjack. ' : ''}You lose ${money(h.bet)}.`;
   }
 
   function finish() {
@@ -179,9 +180,9 @@
     if (insurance) {
       const won = insurancePayout(dealer, insurance);
       bank += won;
-      parts.push(won ? `Insurance pays $${won - insurance}.` : `Insurance lost ($${insurance}).`);
+      parts.push(won ? `Insurance pays ${money(won - insurance)}.` : `Insurance lost (${money(insurance)}).`);
     }
-    message(parts.join(' '));
+    message(`Dealer has ${handValue(dealer)}. ` + parts.join(' '));
     render();
   }
 
@@ -194,6 +195,10 @@
   $('split').onclick = split;
   $('insure').onclick = () => insure(true);
   $('no-insure').onclick = () => insure(false);
+  // Another tab changed the bankroll: apply its change here so neither tab overwrites the other.
+  addEventListener('storage', (e) => {
+    if (e.key === 'bank' && e.oldValue !== null && e.newValue !== null) { bank += Number(e.newValue) - Number(e.oldValue); render(); }
+  });
   render();
 </script>
 </body>

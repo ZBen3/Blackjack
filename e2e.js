@@ -18,18 +18,18 @@ const url = 'file://' + require('path').resolve(__dirname, 'index.html');
     deck = newDeck();
     deck.push(...r.reverse().map((rank) => ({ rank, suit: '♠' })));
   }, ranks);
-  const bank = async () => Number(await page.textContent('#bank'));
+  const bank = async () => Number((await page.textContent('#bank')).slice(1));
 
-  // Split 8s against dealer 17. The new hands are 8+3 and 8+2, and both lose.
+  // Split 8s against dealer 17. Hand 2 takes the 3 (11), then hand 1 takes the 2 (10). Both lose.
   await stack(['8', '8', '10', '7', '3', '2']);
   await page.click('#deal');
   await page.click('#split');
   assert.strictEqual(await page.locator('.seat').count(), 2);
-  assert.strictEqual(await page.textContent('#message'), 'Hand 1: hit or stand?');
+  assert.strictEqual(await page.textContent('#message'), 'Hand 1: You have 10. Dealer shows 10. Hit or stand?');
   assert(await page.locator('#hit').isVisible() && (await page.locator('#hit').boundingBox()).y < page.viewportSize().height,
     'Hit button must stay on screen on a phone');
   await page.click('#stand');
-  assert.strictEqual(await page.textContent('#message'), 'Hand 2: hit or stand?');
+  assert.strictEqual(await page.textContent('#message'), 'Hand 2: You have 11. Dealer shows 10. Hit or stand?');
   await page.click('#stand');
   assert.strictEqual(await bank(), 900);
 
@@ -47,9 +47,26 @@ const url = 'file://' + require('path').resolve(__dirname, 'index.html');
   await page.click('#stand');
   assert.strictEqual(await bank(), 950);
 
+  // Blackjack on an odd bet pays half dollars, shown with cents.
+  await page.fill('#bet', '25');
+  await stack(['A', 'K', '10', '7']);
+  await page.click('#deal');
+  assert.match(await page.textContent('#message'), /Blackjack! You win \$37\.50\./);
+  assert.strictEqual(await page.textContent('#bank'), '$987.50');
+  await page.fill('#bet', '50');
+
+  // A second tab sees this tab's losses instead of overwriting them.
+  const other = await page.context().newPage();
+  await other.goto(url);
+  await stack(['10', '6', '10', '9']);
+  await page.click('#deal'); await page.click('#stand'); // lose 50
+  await other.waitForFunction(() => document.getElementById('bank').textContent === '$937.50');
+  await other.close();
+  assert.strictEqual(await bank(), 937.5);
+
   // The bankroll survives a reload.
   await page.reload();
-  assert.strictEqual(await bank(), 950);
+  assert.strictEqual(await bank(), 937.5);
 
   assert.deepStrictEqual(errors, []);
   await browser.close();
