@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blackjack</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e4d31'/%3E%3Cpath fill='%23d8b46a' d='M16 5C12 10 7 13 7 18a4.5 4.5 0 0 0 7.6 3.2L13 27h6l-1.6-5.8A4.5 4.5 0 0 0 25 18c0-5-5-8-9-13Z'/%3E%3C/svg%3E">
 <style>
   @font-face { font-family: "Cormorant Garamond"; font-style: normal; font-weight: 500 700; font-display: swap;
                src: url("fonts/cormorant-garamond-latin.woff2") format("woff2"); }
@@ -56,11 +57,13 @@
     box-shadow: inset 0 0 0 5px var(--card), inset 0 0 0 6px rgb(216 180 106 / .8), 0 8px 18px rgb(0 0 0 / .32); }
   .card.dealt { animation: deal .5s var(--ease-out) both; }
   @keyframes deal { from { transform: translate(220px, -180px) rotate(-14deg); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .card.dealt { animation: none; } .seat { transition: none; } }
+  .card.flip { animation: flip .35s var(--ease-out) both; }
+  @keyframes flip { from { transform: perspective(600px) rotateY(90deg); } }
+  @media (prefers-reduced-motion: reduce) { .card.dealt, .card.flip { animation: none; } .seat { transition: none; } }
   #message { text-wrap: balance; scroll-margin-bottom: 120px; min-height: 1.5em; margin: 22px 0 18px; font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 1.55rem; line-height: 1.25; }
   .controls { position: sticky; bottom: 12px; margin-top: auto; padding: 12px; border-radius: 16px; display: flex; gap: 8px;
               justify-content: center; flex-wrap: wrap; align-items: center;
-              background: rgb(4 28 17 / .82); border: 1px solid rgb(216 180 106 / .25); backdrop-filter: blur(8px);
+              background: rgb(4 28 17 / .82); border: 1px solid rgb(216 180 106 / .25); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
               box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
   .controls label { display: flex; align-items: center; gap: 8px; margin-right: 4px; color: var(--cream-soft); font-size: .9rem; }
   /* Show only the controls for the current phase; JS still sets disabled for the rules. */
@@ -116,16 +119,16 @@
 
   <div id="message" role="status" aria-live="polite">Place your bet.</div>
 
-  <div class="controls" data-phase="bet">
+  <form class="controls" data-phase="bet">
     <label class="bet">Bet <input id="bet" type="number" min="1" step="1" value="50" aria-label="Bet in dollars"></label>
-    <button id="deal">Deal</button>
-    <button id="hit" disabled>Hit</button>
-    <button id="stand" disabled>Stand</button>
-    <button id="double" disabled>Double</button>
-    <button id="split" disabled>Split</button>
-    <button id="insure" hidden>Insurance</button>
-    <button id="no-insure" hidden>No insurance</button>
-  </div>
+    <button id="deal" type="submit">Deal</button>
+    <button id="hit" type="button" disabled>Hit</button>
+    <button id="stand" type="button" disabled>Stand</button>
+    <button id="double" type="button" disabled>Double</button>
+    <button id="split" type="button" disabled>Split</button>
+    <button id="insure" type="button" hidden>Insurance</button>
+    <button id="no-insure" type="button" hidden>No insurance</button>
+  </form>
 </main>
 <script src="game.js"></script>
 <script>
@@ -141,6 +144,7 @@
 
   const seen = new WeakSet(); // cards already on the table, so only new ones play the deal animation
   let fresh = 0;
+  const faceDown = new WeakSet(); // the dealer's hole card, so it can flip when revealed
 
   function cardEl(card, hidden) {
     const el = document.createElement('div');
@@ -150,7 +154,9 @@
       el.classList.add('dealt');
       el.style.animationDelay = `${fresh++ * 90}ms`;
     }
+    if (!hidden && faceDown.delete(card)) el.classList.add('flip');
     if (hidden) {
+      faceDown.add(card);
       el.classList.add('card', 'back');
       el.setAttribute('aria-label', 'Face-down card');
       return el;
@@ -279,14 +285,21 @@
       bank += won;
       parts.push(won ? `Insurance pays ${money(won - insurance)}.` : `Insurance lost (${money(insurance)}).`);
     }
-    message(`Dealer has ${handValue(dealer)}. ` + parts.join(' '));
     render();
+    const landing = !fresh || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500 + (fresh - 1) * 90;
+    message(`Dealer has ${handValue(dealer)}. ` + parts.join(' '), landing);
     $('message').scrollIntoView({ block: 'nearest' }); // after a split the result can sit below the fold
   }
 
-  function message(text) { $('message').textContent = text; }
+  // delay: wait for dealt cards to land, so the result never arrives before the cards do.
+  let pending;
+  function message(text, delay = 0) {
+    clearTimeout(pending);
+    $('message').textContent = delay ? '' : text;
+    if (delay) pending = setTimeout(() => { $('message').textContent = text; }, delay);
+  }
 
-  $('deal').onclick = deal;
+  document.querySelector('.controls').onsubmit = (e) => { e.preventDefault(); deal(); };
   $('hit').onclick = hit;
   $('stand').onclick = stand;
   $('double').onclick = double;

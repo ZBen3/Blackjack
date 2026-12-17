@@ -6,7 +6,8 @@ const url = 'file://' + require('path').resolve(__dirname, 'index.html');
 
 (async () => {
   const browser = await chromium.launch();
-  const page = await (await browser.newContext(devices['iPhone 13'])).newPage();
+  // Reduced motion keeps results instant; the animated path is checked at the end.
+  const page = await (await browser.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' })).newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(url);
@@ -67,6 +68,22 @@ const url = 'file://' + require('path').resolve(__dirname, 'index.html');
   // The bankroll survives a reload.
   await page.reload();
   assert.strictEqual(await bank(), 937.5);
+
+  // With motion on: Enter in the bet field deals, a blackjack result waits for the cards to land,
+  // and the dealer's face-down card flips when it is revealed.
+  const anim = await browser.newPage();
+  anim.on('pageerror', (e) => errors.push(e.message));
+  await anim.goto(url);
+  assert.match(await anim.getAttribute('link[rel=icon]', 'href'), /^data:image\/svg\+xml/);
+  await anim.evaluate(() => { deck = newDeck(); deck.push(...['A', 'K', '10', '7'].reverse().map((rank) => ({ rank, suit: '♠' }))); });
+  await anim.focus('#bet');
+  await anim.keyboard.press('Enter');
+  assert.strictEqual(await anim.textContent('#message'), '', 'result must wait for the cards');
+  await anim.waitForFunction(() => document.getElementById('message').textContent.includes('Blackjack!'));
+  await anim.evaluate(() => { deck = newDeck(); deck.push(...['10', '9', '10', '8'].reverse().map((rank) => ({ rank, suit: '♠' }))); });
+  await anim.click('#deal');
+  await anim.click('#stand');
+  assert.strictEqual(await anim.locator('#dealer .card.flip').count(), 1, 'hole card flips once');
 
   assert.deepStrictEqual(errors, []);
   await browser.close();
