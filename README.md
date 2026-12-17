@@ -1,45 +1,48 @@
 # Blackjack
 
-A browser blackjack game in plain HTML, CSS and JavaScript. It has no dependencies and no build step.
+Blackjack in the browser, dealt on a green-felt table. Play it at https://zben3.github.io/Blackjack/ on a computer or phone. There is nothing to install.
 
-## Play
-
-Once GitHub Pages is on, the game is at `https://<your-username>.github.io/blackjack/`. Nothing to install: it works in any modern browser on a computer or phone.
-
-To play offline, download the repository (Code → Download ZIP), unzip it, and open `index.html`.
-
-To turn on GitHub Pages: in the repository, go to Settings → Pages, and under "Build and deployment" deploy from the `main` branch, `/ (root)` folder. The site is live a minute or two later.
+![A hand in progress: the dealer shows a 6, the player holds an ace and a 7, and the strategy hint suggests doubling down](assets/screenshot.jpg)
 
 ## How to play
 
-Click the chips to build your bet, or type an amount, then press Deal (or Enter). The buttons change with the hand: Hit, Stand, Double and Split while you play, and Insurance when the dealer shows an ace.
+Build a bet with the chips or type an amount, then press Deal (Enter works too). During a hand you can hit, stand, double down on your first two cards, or split a pair. When the dealer shows an ace, you are offered insurance before the hand goes on.
 
-Under **Settings** you can:
+The Settings menu in the top corner has three things:
 
-- turn on the **strategy hint**, which shows the best move by basic strategy for your hand
-- turn **sound** on or off
-- see your stats: hands played, won, lost, pushed, and your best bankroll
+- A strategy hint, off until you turn it on, that shows the basic-strategy move for your hand.
+- A switch for the card and chip sounds.
+- Your stats: hands played, won, lost and pushed, and your best bankroll.
 
-Your bankroll, settings and stats are saved in your browser.
+Your bankroll, settings and stats stay in your browser between visits.
 
-## Rules
+## House rules
 
-- You start with $1000.
-- Six decks, reshuffled when fewer than 52 cards remain.
-- The dealer draws to 17 and stands on all 17s.
-- Blackjack pays 3:2. A natural blackjack beats a three-card 21.
-- You can double down on your first two cards, including after a split.
-- Split any two cards of the same value, up to four hands. Split aces get one card each, and a 21 after a split is not a blackjack.
-- When the dealer shows an ace you can buy insurance for half your bet. It pays 2:1 if the dealer has blackjack.
-- Your bankroll is saved in your browser. If you run out, the next deal resets it to $1000.
+- You start with $1000. If you go broke, the next deal gives you a fresh $1000.
+- Six decks, reshuffled when fewer than 52 cards are left.
+- The dealer stands on all 17s.
+- Blackjack pays 3 to 2 and beats a 21 made with three or more cards.
+- You can double down on any first two cards, including after a split.
+- You can split any two cards of the same value, up to four hands. Split aces get one card each, and a 21 on a split hand pays even money.
+- Insurance costs half your bet and pays 2 to 1.
+
+## Playing offline
+
+Download the repository (Code, then Download ZIP), unzip it, and open `index.html` in a browser.
+
+## Code
+
+The game is plain HTML, CSS and JavaScript with no build step. `index.html` holds the table and its controls, and `game.js` holds the rules: scoring, payouts and the basic-strategy chart.
 
 ## Tests
+
+`test.js` checks scoring, payouts and the strategy chart:
 
 ```bash
 node test.js
 ```
 
-The browser test plays split, insurance, chips, strategy hint, stats, multi-tab and reload scenarios. GitHub runs both tests on every push. To run the browser test yourself, install [Playwright](https://playwright.dev):
+`e2e.js` plays scripted hands in a real browser, covering splits, insurance, chips, the strategy hint, stats, two open tabs and page reloads. It needs [Playwright](https://playwright.dev):
 
 ```bash
 npm install playwright && npx playwright install chromium
@@ -49,8 +52,8 @@ npm install playwright && npx playwright install chromium
 node e2e.js
 ```
 
+GitHub runs both on every push.
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
-
-The Cormorant Garamond font in `fonts/` is under the SIL Open Font License. See [fonts/OFL.txt](fonts/OFL.txt).
+MIT, see [LICENSE](LICENSE). The Cormorant Garamond font in `fonts/` is under the SIL Open Font License, see [fonts/OFL.txt](fonts/OFL.txt).
